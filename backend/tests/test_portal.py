@@ -517,3 +517,54 @@ def test_public_csv_fallback_when_no_service_account(client, monkeypatch):
     assert res_priv.json()["connected"] is False
     assert "Anyone with the link" in res_priv.json()["error_message"]
 
+
+def test_unified_portal_dual_vs_single_and_cache_miss_refresh(client, monkeypatch):
+    monkeypatch.setenv("SHEETS_CACHE_TTL_SECONDS", "60")
+    from app import config
+
+    config.get_settings.cache_clear()
+
+    sheets = {
+        "DEEPIKA_SHEET_1234567890": [
+            ["Participant Name", "Mail ID"],
+            ["Arun Kumar", "arun@gmail.com"],
+            ["Priya", "priya@gmail.com"],
+        ],
+        "DIVYA_SHEET_9876543210": [
+            ["Name", "Email"],
+            ["Arun K", "arun@gmail.com"],
+            ["Karthik", "karthik@gmail.com"],
+        ],
+    }
+    configure_both_admins(client, sheets)
+
+    # 1) Email in BOTH sheets -> returns BOTH certificates via unified portal login
+    both = client.post("/api/portal/login", json={"email": "arun@gmail.com"})
+    assert both.status_code == 200
+    both_data = both.json()
+    assert both_data["role"] == "student"
+    assert len(both_data["certificates"]) == 2
+    assert [c["issued_by"] for c in both_data["certificates"]] == ["Deepika", "Divya"]
+
+    headers = {"Authorization": f"Bearer {both_data['access_token']}"}
+    certs_get = client.get("/api/student/certificates", headers=headers)
+    assert certs_get.status_code == 200
+    assert len(certs_get.json()["certificates"]) == 2
+
+    zip_res = client.get("/api/student/certificates/download-all", headers=headers)
+    assert zip_res.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(zip_res.content)) as zf:
+        assert len(zf.namelist()) == 2
+
+    # 2) Email in ONLY ONE sheet -> returns ONLY that certificate
+    only_divya = client.post("/api/portal/login", json={"email": "karthik@gmail.com"})
+    assert only_divya.status_code == 200
+    assert len(only_divya.json()["certificates"]) == 1
+    assert only_divya.json()["certificates"][0]["issued_by"] == "Divya"
+
+    # 3) Newly added email in live sheet while cache TTL=60s still works immediately via cache-miss live refresh
+    sheets["DEEPIKA_SHEET_1234567890"].append(["Karthik", "karthik@gmail.com"])
+    now_both = client.post("/api/portal/login", json={"email": "karthik@gmail.com"})
+    assert now_both.status_code == 200
+    assert [c["issued_by"] for c in now_both.json()["certificates"]] == ["Deepika", "Divya"]
+

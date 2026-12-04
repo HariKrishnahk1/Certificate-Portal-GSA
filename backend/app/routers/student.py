@@ -71,10 +71,25 @@ def _find_eligible_certificates(
             )
             continue
 
-        reachable_published_count += 1
         record = next(
             (r for r in sync.valid_records if r.email == normalized_email), None
         )
+        # If not found in cached data, do one live refresh so newly added rows appear immediately
+        if not record and sync.from_cache:
+            fresh_sync = sync_admin_sheet(
+                admin.id,
+                cfg.spreadsheet_id,
+                cfg.worksheet_name,
+                force_refresh=True,
+                spreadsheet_url=cfg.spreadsheet_url,
+            )
+            if fresh_sync.connected:
+                sync = fresh_sync
+                record = next(
+                    (r for r in sync.valid_records if r.email == normalized_email), None
+                )
+
+        reachable_published_count += 1
         if record:
             matches.append((admin, cfg, record.name))
 

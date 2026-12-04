@@ -299,8 +299,14 @@ def parse_sheet_rows(rows: List[List[str]]) -> Dict[str, Any]:
             "The worksheet has no header row. Expected 'Name' and 'Email' columns."
         )
 
-    name_idx = _find_column_index(headers, ("name", "full name", "student name"))
-    email_idx = _find_column_index(headers, ("email", "email address", "student email"))
+    name_idx = _find_column_index(
+        headers,
+        ("name", "full name", "student name", "participant name", "candidate name"),
+    )
+    email_idx = _find_column_index(
+        headers,
+        ("email", "email address", "student email", "email id", "e-mail", "mail", "mail id"),
+    )
 
     missing = []
     if name_idx is None:

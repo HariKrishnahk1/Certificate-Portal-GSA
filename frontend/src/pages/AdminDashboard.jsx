@@ -421,6 +421,40 @@ export default function AdminDashboard() {
       )}
 
       <main className="mx-auto mt-6 max-w-7xl space-y-8 px-4 sm:px-6">
+        {/* Readiness Checklist Banner */}
+        <div
+          className={`rounded-2xl border p-4 shadow-sm ${
+            config?.spreadsheet_id && config?.has_template && config?.configuration_status === 'published'
+              ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+              : 'border-amber-200 bg-amber-50/80 text-amber-900'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm">
+              {config?.spreadsheet_id && config?.has_template && config?.configuration_status === 'published' ? (
+                <span className="font-semibold">
+                  Live &amp; Published: Students registered in your Google Sheet can now view and download your certificate.
+                </span>
+              ) : (
+                <span className="font-semibold">
+                  Complete all 3 steps below so your certificate appears to students:
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+              <span className={`rounded-full px-2.5 py-1 ${config?.spreadsheet_id ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-slate-600 border border-slate-200'}`}>
+                {config?.spreadsheet_id ? '✓' : '1.'} Sheet Saved
+              </span>
+              <span className={`rounded-full px-2.5 py-1 ${config?.has_template ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-slate-600 border border-slate-200'}`}>
+                {config?.has_template ? '✓' : '2.'} Template Uploaded
+              </span>
+              <span className={`rounded-full px-2.5 py-1 ${config?.configuration_status === 'published' ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-amber-800 border border-amber-300'}`}>
+                {config?.configuration_status === 'published' ? '✓ Published' : '3. Click Save & Publish'}
+              </span>
+            </div>
+          </div>
+        </div>
+
         {/* SECTION A: Live Google Spreadsheet Configuration */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
