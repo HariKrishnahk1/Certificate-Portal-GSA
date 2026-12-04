@@ -46,17 +46,17 @@ class Settings:
         self.admin_1_email: str = (
             os.getenv("ADMIN_1_EMAIL", "deepikadp1830@gmail.com").strip().lower()
         )
-        self.admin_1_password_hash: str = os.getenv(
-            "ADMIN_1_PASSWORD_HASH", ""
-        ).strip()
+        self.admin_1_password_hash: str = (
+            os.getenv("ADMIN_1_PASSWORD_HASH", "").strip().strip('"').strip("'")
+        )
 
         self.admin_2_name: str = os.getenv("ADMIN_2_NAME", "Divya").strip()
         self.admin_2_email: str = (
             os.getenv("ADMIN_2_EMAIL", "divya020207@gmail.com").strip().lower()
         )
-        self.admin_2_password_hash: str = os.getenv(
-            "ADMIN_2_PASSWORD_HASH", ""
-        ).strip()
+        self.admin_2_password_hash: str = (
+            os.getenv("ADMIN_2_PASSWORD_HASH", "").strip().strip('"').strip("'")
+        )
 
         self.frontend_url: str = os.getenv("FRONTEND_URL", "http://localhost:5173").strip()
         self.sheets_cache_ttl_seconds: int = int(

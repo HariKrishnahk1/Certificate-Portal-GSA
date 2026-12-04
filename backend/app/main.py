@@ -34,6 +34,12 @@ def seed_admins(db: Session) -> None:
         if not email:
             continue
         norm_email = email.strip().lower()
+        if password_hash and not password_hash.startswith("$2"):
+            logger.error(
+                "Password hash for %s is not a valid bcrypt hash (must start with $2b$/$2a$/$2y$). "
+                "Generate one with scripts/hash_password.py.",
+                norm_email,
+            )
         existing = db.query(Admin).filter(Admin.email == norm_email).first()
         if existing:
             existing.name = name
