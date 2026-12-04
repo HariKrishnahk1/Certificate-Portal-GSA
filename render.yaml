@@ -1,0 +1,39 @@
+databases:
+  - name: dual-admin-cert-db
+    plan: free
+    databaseName: certificate_portal
+    user: cert_portal_user
+
+services:
+  - type: web
+    name: dual-admin-cert-portal
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm install && npm run build
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dual-admin-cert-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: ADMIN_1_NAME
+        value: Deepika
+      - key: ADMIN_1_EMAIL
+        value: deepikadp1830@gmail.com
+      - key: ADMIN_1_PASSWORD_HASH
+        sync: false
+      - key: ADMIN_2_NAME
+        value: Divya
+      - key: ADMIN_2_EMAIL
+        value: divya020207@gmail.com
+      - key: ADMIN_2_PASSWORD_HASH
+        sync: false
+      - key: SHEETS_CACHE_TTL_SECONDS
+        value: "20"
