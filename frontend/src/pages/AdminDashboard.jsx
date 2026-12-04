@@ -448,29 +448,36 @@ export default function AdminDashboard() {
             )}
           </div>
 
-          {/* Service Account Sharing Instructions */}
+          {/* Google Sheet Sharing Instructions */}
           <div className="mb-5 rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs text-blue-900">
-            <p className="font-semibold">
-              Share your Google Sheet (Viewer access) with the Service Account email:
-            </p>
             {serviceAccountEmail ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <code className="rounded-lg border border-blue-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-800">
-                  {serviceAccountEmail}
-                </code>
-                <button
-                  type="button"
-                  onClick={copyServiceAccountEmail}
-                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  {copiedEmail ? 'Copied!' : 'Copy Email'}
-                </button>
-              </div>
+              <>
+                <p className="font-semibold">
+                  Share your Google Sheet (Viewer access) with the Service Account email:
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <code className="rounded-lg border border-blue-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-800">
+                    {serviceAccountEmail}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={copyServiceAccountEmail}
+                    className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    {copiedEmail ? 'Copied!' : 'Copy Email'}
+                  </button>
+                </div>
+              </>
             ) : (
-              <p className="mt-1 text-amber-800">
-                Server env <code className="font-mono">GOOGLE_SERVICE_ACCOUNT_JSON</code> is not set yet. Configure it to enable live Google Sheets syncing.
-              </p>
+              <div>
+                <p className="font-semibold text-blue-900">
+                  Quick Live Sync (No Google Cloud Setup Required):
+                </p>
+                <p className="mt-1 text-blue-800">
+                  In your Google Sheet, click <strong>Share → General access → Anyone with the link (Viewer)</strong>, then paste your Google Sheet URL below.
+                </p>
+              </div>
             )}
           </div>
 

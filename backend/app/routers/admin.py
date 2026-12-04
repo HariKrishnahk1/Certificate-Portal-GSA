@@ -136,6 +136,7 @@ def update_sheet_config(
         cfg.spreadsheet_id,
         cfg.worksheet_name,
         force_refresh=True,
+        spreadsheet_url=cfg.spreadsheet_url,
     )
     return {
         "config": _to_config_response(current_admin, cfg),
@@ -156,9 +157,11 @@ def test_sheet_connection(
         except GoogleSheetsError as exc:
             return SheetSyncResponse(connected=False, error_message=str(exc))
         worksheet_name = (payload.worksheet_name or "").strip() or None
+        raw_url = payload.spreadsheet_url_or_id
     else:
         spreadsheet_id = cfg.spreadsheet_id
         worksheet_name = cfg.worksheet_name
+        raw_url = cfg.spreadsheet_url
 
     invalidate_admin_sheet_cache(current_admin.id)
     return sync_admin_sheet(
@@ -166,6 +169,7 @@ def test_sheet_connection(
         spreadsheet_id,
         worksheet_name,
         force_refresh=True,
+        spreadsheet_url=raw_url,
     )
 
 
@@ -181,6 +185,7 @@ def refresh_sheet_data(
         cfg.spreadsheet_id,
         cfg.worksheet_name,
         force_refresh=True,
+        spreadsheet_url=cfg.spreadsheet_url,
     )
 
 

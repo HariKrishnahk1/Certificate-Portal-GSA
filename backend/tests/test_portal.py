@@ -456,3 +456,64 @@ def test_unified_portal_login_flow(client):
     unknown = client.post("/api/portal/login", json={"email": "nobody@gmail.com"})
     assert unknown.status_code == 404
 
+
+def test_public_csv_fallback_when_no_service_account(client, monkeypatch):
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", "")
+    from app import config, google_sheets
+
+    config.get_settings.cache_clear()
+    google_sheets.set_sheet_fetcher(None)
+
+    class FakeResp:
+        def __init__(self, status_code, content, content_type, url):
+            self.status_code = status_code
+            self.content = content
+            self.headers = {"content-type": content_type}
+            self.url = url
+
+    # 1) Public link-shared CSV works without service account JSON
+    monkeypatch.setattr(
+        google_sheets.httpx,
+        "get",
+        lambda url, **_kwargs: FakeResp(
+            200,
+            b"Name,Email\nArun Kumar,arun@gmail.com\nPriya,priya@gmail.com\n",
+            "text/csv; charset=utf-8",
+            url,
+        ),
+    )
+
+    deepika_token, _ = login_admin(client, "deepikadp1830@gmail.com")
+    res_ok = client.post(
+        "/api/admin/sheet/test",
+        headers={"Authorization": f"Bearer {deepika_token}"},
+        json={
+            "spreadsheet_url_or_id": "https://docs.google.com/spreadsheets/d/PUBLIC_SHEET_123456789/edit#gid=0"
+        },
+    )
+    assert res_ok.status_code == 200
+    assert res_ok.json()["connected"] is True
+    assert res_ok.json()["valid_count"] == 2
+
+    # 2) Private sheet redirecting to HTML login page gives clear actionable error
+    monkeypatch.setattr(
+        google_sheets.httpx,
+        "get",
+        lambda _url, **_kwargs: FakeResp(
+            200,
+            b"<html>Sign in</html>",
+            "text/html; charset=utf-8",
+            "https://accounts.google.com/ServiceLogin",
+        ),
+    )
+    res_priv = client.post(
+        "/api/admin/sheet/test",
+        headers={"Authorization": f"Bearer {deepika_token}"},
+        json={
+            "spreadsheet_url_or_id": "https://docs.google.com/spreadsheets/d/PRIVATE_SHEET_123456789/edit"
+        },
+    )
+    assert res_priv.status_code == 200
+    assert res_priv.json()["connected"] is False
+    assert "Anyone with the link" in res_priv.json()["error_message"]
+

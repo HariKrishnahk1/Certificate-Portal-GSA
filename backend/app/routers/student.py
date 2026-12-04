@@ -59,7 +59,11 @@ def _find_eligible_certificates(
             continue
 
         sync = sync_admin_sheet(
-            admin.id, cfg.spreadsheet_id, cfg.worksheet_name, force_refresh=False
+            admin.id,
+            cfg.spreadsheet_id,
+            cfg.worksheet_name,
+            force_refresh=False,
+            spreadsheet_url=cfg.spreadsheet_url,
         )
         if not sync.connected:
             warnings.append(

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import re
 import threading
 import time
+import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+import httpx
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -23,6 +27,7 @@ from app.schemas import (
 
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
 SPREADSHEET_URL_REGEX = re.compile(r"/spreadsheets/d/([a-zA-Z0-9-_]+)")
+SPREADSHEET_GID_REGEX = re.compile(r"[#&?]gid=(\d+)")
 SPREADSHEET_ID_REGEX = re.compile(r"^[a-zA-Z0-9-_]{15,120}$")
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -46,6 +51,13 @@ def extract_spreadsheet_id(url_or_id: str) -> str:
     raise GoogleSheetsError(
         "Invalid Google Spreadsheet URL or ID. Paste the full Google Sheets URL or its spreadsheet ID."
     )
+
+
+def extract_gid(url_or_id: Optional[str]) -> Optional[str]:
+    if not url_or_id:
+        return None
+    match = SPREADSHEET_GID_REGEX.search(url_or_id)
+    return match.group(1) if match else None
 
 
 def _load_service_account_info() -> dict:
@@ -103,13 +115,77 @@ def _build_sheets_service():
     return build("sheets", "v4", credentials=credentials, cache_discovery=False)
 
 
-def default_fetch_sheet_data(
-    spreadsheet_id: str, worksheet_name: Optional[str]
+def _fetch_via_public_csv(
+    spreadsheet_id: str,
+    worksheet_name: Optional[str],
+    gid: Optional[str] = None,
 ) -> Tuple[str, str, List[str], List[List[str]]]:
     """
-    Fetches metadata and A:Z rows from Google Sheets API v4.
-    Returns: (spreadsheet_title, resolved_worksheet_name, available_worksheets, rows)
+    Zero-credential live Google Sheets sync for sheets shared as
+    'Anyone with the link -> Viewer'.
     """
+    requested_tab = (worksheet_name or "").strip()
+    if requested_tab:
+        encoded_tab = urllib.parse.quote(requested_tab)
+        csv_url = (
+            f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}"
+            f"/gviz/tq?tqx=out:csv&sheet={encoded_tab}"
+        )
+        resolved_tab = requested_tab
+    elif gid:
+        csv_url = (
+            f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}"
+            f"/export?format=csv&gid={gid}"
+        )
+        resolved_tab = f"gid:{gid}"
+    else:
+        csv_url = (
+            f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}"
+            f"/export?format=csv"
+        )
+        resolved_tab = "Sheet1"
+
+    try:
+        resp = httpx.get(csv_url, follow_redirects=True, timeout=15.0)
+    except Exception as exc:
+        raise GoogleSheetsError(f"Unable to reach Google Sheets: {exc}") from exc
+
+    content_type = (resp.headers.get("content-type") or "").lower()
+    final_url = str(resp.url).lower()
+
+    if resp.status_code in (401, 403) or "accounts.google.com" in final_url or "text/html" in content_type:
+        raise GoogleSheetsError(
+            "This Google Sheet is private. Open Share on your Google Sheet and set "
+            "'Anyone with the link -> Viewer' (or configure GOOGLE_SERVICE_ACCOUNT_JSON)."
+        )
+    if resp.status_code == 404:
+        raise GoogleSheetsError(
+            "Google Spreadsheet not found (404). Verify the Google Sheet URL."
+        )
+    if resp.status_code >= 400:
+        raise GoogleSheetsError(
+            f"Failed to fetch Google Sheet CSV (HTTP {resp.status_code})."
+        )
+
+    decoded = resp.content.decode("utf-8-sig", errors="replace")
+    rows = [list(row) for row in csv.reader(io.StringIO(decoded))]
+    return "Live Google Sheet (Link Shared)", resolved_tab, [resolved_tab], rows
+
+
+def default_fetch_sheet_data(
+    spreadsheet_id: str,
+    worksheet_name: Optional[str],
+    gid: Optional[str] = None,
+) -> Tuple[str, str, List[str], List[List[str]]]:
+    """
+    Fetches metadata and A:Z rows from Google Sheets.
+    Uses Google Sheets API v4 when GOOGLE_SERVICE_ACCOUNT_JSON is configured;
+    otherwise falls back to live public CSV export for link-shared sheets.
+    """
+    settings = get_settings()
+    if not settings.google_service_account_json:
+        return _fetch_via_public_csv(spreadsheet_id, worksheet_name, gid=gid)
+
     service = _build_sheets_service()
     try:
         meta = (
@@ -334,6 +410,7 @@ def sync_admin_sheet(
     spreadsheet_id: Optional[str],
     worksheet_name: Optional[str],
     force_refresh: bool = False,
+    spreadsheet_url: Optional[str] = None,
 ) -> SheetSyncResponse:
     if not spreadsheet_id:
         return SheetSyncResponse(
@@ -353,9 +430,15 @@ def sync_admin_sheet(
                 return cached_resp
 
     try:
-        title, resolved_tab, available_tabs, rows = _sheet_fetcher(
-            spreadsheet_id, worksheet_name
-        )
+        gid = extract_gid(spreadsheet_url)
+        if _sheet_fetcher is default_fetch_sheet_data:
+            title, resolved_tab, available_tabs, rows = default_fetch_sheet_data(
+                spreadsheet_id, worksheet_name, gid=gid
+            )
+        else:
+            title, resolved_tab, available_tabs, rows = _sheet_fetcher(
+                spreadsheet_id, worksheet_name
+            )
         parsed = parse_sheet_rows(rows)
         response = SheetSyncResponse(
             connected=True,
