@@ -1,8 +1,14 @@
-# Render Production Deployment Guide (Single Web Service)
+# Render Production Deployment Guide (Single Web Service + Built-In SQLite)
 
-This application deploys as a **single Render Web Service** + **Render PostgreSQL** database:
-- FastAPI serves both the `/api/*` backend AND the compiled React frontend (`frontend/dist`), so there is only **one URL** and zero cross-origin CORS issues.
-- PostgreSQL (`dual-admin-cert-db`) stores admin accounts, configurations, AND uploaded certificate template binaries persistently (no ephemeral disk dependency).
+This application deploys as a **single Render Web Service** using Python's **built-in SQLite** (no external database server required):
+- FastAPI serves both the `/api/*` backend AND the compiled React frontend (`frontend/dist`) from one URL.
+- SQLite (`backend/certificate_portal.db` by default) stores admin accounts, configurations, and uploaded certificate templates with zero external database setup.
+
+> **Important Note on Render Free Plan:**
+> Render's free Web Service filesystem is ephemeral—when the service redeploys or spins down after inactivity, local files (including `certificate_portal.db`) reset.
+> If you want uploaded templates and Sheet URLs to survive restarts/redeploys, either:
+> - Attach a **Render Persistent Disk** (requires Starter plan or higher) at `/var/data` and set `DATABASE_URL=sqlite:////var/data/certificate_portal.db`, **or**
+> - Paste a free external Postgres URL (e.g. Neon/Supabase) into `DATABASE_URL`.
 
 ---
 
@@ -19,11 +25,10 @@ Run it twice (once for `ADMIN_1_PASSWORD_HASH`, once for `ADMIN_2_PASSWORD_HASH`
 ### Option A: Blueprint (`render.yaml`)
 1. Push this repository to GitHub/GitLab.
 2. In Render Dashboard, click **New + → Blueprint** and select your repository.
-3. Render automatically provisions `dual-admin-cert-db` (PostgreSQL) and `dual-admin-cert-portal` (Python Web Service).
+3. Render automatically creates the single Web Service `dual-admin-cert-portal` configured with built-in SQLite.
 
 ### Option B: Manual Web Service Setup
-1. Create a **PostgreSQL** database on Render and copy its **Internal Database URL**.
-2. Click **New + → Web Service** and connect your repository:
+1. Click **New + → Web Service** and connect your repository:
    - **Language / Runtime**: `Python 3`
    - **Root Directory**: *(leave empty / project root)*
    - **Build Command**:
@@ -38,7 +43,7 @@ Run it twice (once for `ADMIN_1_PASSWORD_HASH`, once for `ADMIN_2_PASSWORD_HASH`
 
 ## Step 3: Set Environment Variables on the Web Service
 - `ENVIRONMENT`: `production`
-- `DATABASE_URL`: Render PostgreSQL Internal Database URL *(auto-set if using `render.yaml`)*
+- `DATABASE_URL`: *(leave empty for built-in `backend/certificate_portal.db`, or `sqlite:////var/data/certificate_portal.db` if using a Render Persistent Disk)*
 - `SECRET_KEY`: Long random secret string *(auto-generated if using `render.yaml`)*
 - `GOOGLE_SERVICE_ACCOUNT_JSON`: Full JSON content of your Google Service Account key
 - `ADMIN_1_NAME`: `Deepika`

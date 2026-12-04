@@ -1,9 +1,3 @@
-databases:
-  - name: dual-admin-cert-db
-    plan: free
-    databaseName: certificate_portal
-    user: cert_portal_user
-
 services:
   - type: web
     name: dual-admin-cert-portal
@@ -15,10 +9,11 @@ services:
     envVars:
       - key: ENVIRONMENT
         value: production
+      # Built-in SQLite (no external DB needed). Note: on Render free plan, local disk resets on redeploy/spin-down.
+      # For persistent storage across redeploys, upgrade to a paid plan with a Persistent Disk mounted at /var/data
+      # and set DATABASE_URL=sqlite:////var/data/certificate_portal.db
       - key: DATABASE_URL
-        fromDatabase:
-          name: dual-admin-cert-db
-          property: connectionString
+        value: ""
       - key: SECRET_KEY
         generateValue: true
       - key: GOOGLE_SERVICE_ACCOUNT_JSON
