@@ -56,17 +56,26 @@ def _load_service_account_info() -> dict:
             "GOOGLE_SERVICE_ACCOUNT_JSON is not configured on the server."
         )
 
-    if raw.startswith("{"):
+    cleaned = raw.strip()
+    if (cleaned.startswith("'") and cleaned.endswith("'")) or (
+        cleaned.startswith('"') and cleaned.endswith('"') and '\\"' in cleaned
+    ):
+        cleaned = cleaned[1:-1].strip()
+
+    if cleaned.startswith("{"):
         try:
-            return json.loads(raw)
+            info = json.loads(cleaned, strict=False)
+            if isinstance(info.get("private_key"), str):
+                info["private_key"] = info["private_key"].replace("\\n", "\n")
+            return info
         except json.JSONDecodeError as exc:
             raise GoogleSheetsError(
                 "GOOGLE_SERVICE_ACCOUNT_JSON contains invalid JSON."
             ) from exc
 
-    if os.path.isfile(raw):
+    if os.path.isfile(cleaned):
         try:
-            with open(raw, "r", encoding="utf-8") as fh:
+            with open(cleaned, "r", encoding="utf-8") as fh:
                 return json.load(fh)
         except (OSError, json.JSONDecodeError) as exc:
             raise GoogleSheetsError(
